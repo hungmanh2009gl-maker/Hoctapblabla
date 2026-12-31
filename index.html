@@ -178,6 +178,16 @@ button,select,input{min-height:44px}input,select{font-size:16px}
 .num,.eng-num{width:44px;min-width:44px}.eng-num{width:auto}
 .lofi-bar{bottom:calc(6px + env(safe-area-inset-bottom,0px))}.lofi-bar button,.lofi-bar select{min-height:34px}
 }
+body.game header,body.game #lofi,body.game .lofi-bar,body.game .art-decor{display:none}body.game{padding-bottom:0}body.game main{max-width:720px}
+.gtop{display:flex;justify-content:space-between;align-items:center;gap:8px}.gq{font-size:18px;text-align:center}
+#app .kb{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;margin:0 0 10px;padding:12px 14px;border:3px solid transparent;border-radius:14px;color:#fff;font-size:17px;font-weight:700;text-align:left}
+#app .kb i{font-style:normal;font-size:22px}#app .kb span{flex:1;min-width:0}#app .kb em{font-style:normal;font-size:24px}
+#app .k0{background:#d01c3d}#app .k1{background:#1368ce}#app .k2{background:#9a6200}#app .k3{background:#1e7d0c}#app .kT{background:#1e7d0c}#app .kF{background:#d01c3d}
+#app .kb.on,#app .kb.ok{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}#app .kb.dim{opacity:.4}#app .kb.bad{opacity:.6;text-decoration:line-through}
+.tfc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:12px}.tfc p{margin:0 0 10px;font-size:16px}.tfc>div{display:grid;grid-template-columns:1fr 1fr;gap:10px}#app .tfc .kb{margin:0;min-height:56px}
+.kin{width:100%;min-height:68px;font-size:24px!important;text-align:center}
+.gdock{position:sticky;bottom:env(safe-area-inset-bottom,0px);display:flex;gap:6px;padding:8px 0;background:var(--bg);z-index:5}.gdock button{flex:1;min-height:48px;padding:6px 4px;font-size:14px}
+.glist summary{padding:10px 0;cursor:pointer}.glist .row{max-height:200px;overflow-y:auto}
 </style>
 </head>
 <body>
@@ -771,7 +781,7 @@ function engPassBox(pid){const p=ENG_PASS[pid];return p?`<div class="eng-pass"><
 function engPassDet(pid){const p=ENG_PASS[pid];return p?`<details class="eng-det"><summary>Xem bài đọc (${p.title})</summary>${engPassBox(pid)}</details>`:''}
 function pick(v,k){choose(cur.ids[cur.i],v,k)}
 function check(id=cur.ids[cur.i]){cur.retry=cur.retry||{};if(!complete(id,cur.ans[id])){$('msg').textContent='Hãy nhập đáp án trước khi kiểm tra.';return}const key=JSON.stringify(cur.ans[id]);if((cur.last=cur.last||{})[id]===key)return;cur.last[id]=key;(cur.first=cur.first||{})[id]??=points(id,cur.ans[id]);const ok=points(id,cur.ans[id])===1;record(id,cur.ans[id]);if(ok){cur.done[id]=1;delete cur.retry[id]}else{cur.retry[id]=1;if(Q[id][2]==='mc')addTried(id,cur.ans[id])}save();render();if(ok){artConfetti(16,45);sfxOk();autoNext()}else sfxBad()}
-function choose(id,v,k){if(cur.done[id])return;const learn=cur.mode==='learn';if(k===undefined)cur.ans[id]=v;else{const a=cur.ans[id]=cur.ans[id]||[];a[k]=v}save();if(learn&&Q[id][2]==='mc'&&!Q[id][8])check(id);else{render();if(!learn&&Q[id][2]!=='sa'&&complete(id,cur.ans[id]))autoNext()}}
+function choose(id,v,k){if(cur.done[id])return;if(cur.mode==='exam'||Q[id][2]!=='mc'||Q[id][8])sfxTap();const learn=cur.mode==='learn';if(k===undefined)cur.ans[id]=v;else{const a=cur.ans[id]=cur.ans[id]||[];a[k]=v}save();if(learn&&Q[id][2]==='mc'&&!Q[id][8])check(id);else{render();if(!learn&&Q[id][2]!=='sa'&&complete(id,cur.ans[id]))autoNext()}}
 let nextT;
 function autoNext(){clearTimeout(nextT);const c=cur,i=c.i,[s,e]=engRange(i),g=c.ids.slice(s,e+1);if(e>=c.ids.length-1||!g.every(x=>c.mode==='learn'?c.done[x]:c.ans[x]!==undefined))return;nextT=setTimeout(()=>{if(page!=='quiz'||cur!==c||c.i!==i)return;jump(e+1);scrollTo(0,0)},c.mode==='learn'?1200:500)}
 function jump(i){cur.i=i;save();render()}
@@ -792,6 +802,16 @@ const btn=(t,f,c='')=>`<button class="${c}" onclick="${f}">${t}</button>`;
 const sel=(id,label,o)=>`<label>${label}<br><select id="${id}">${o.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label>`;
 const cont=()=>Object.values(S.open).map(c=>`<div class="card row"><span style="flex:1"><b>${c.title}</b><br><span class="mute">Câu ${c.i+1}/${c.ids.length}, ${c.mode==='exam'?'thi thử':'luyện từng câu'}</span></span>${btn('Làm tiếp',`resume('${c.sub}')`,'p')}</div>`).join('');
 const prog=s=>{const a=ids(s),d=a.filter(i=>S.ok[i]).length;return`<div class="bar"><i style="width:${d/a.length*100}%"></i></div><span class="mute">${d}/${a.length} câu đã làm đúng</span>`};
+function gameView(id,q,a,d,rt,bad){const n=cur.ids.length,exam=cur.mode==='exam';
+const kb=(cls,ico,text,call,state)=>`<button class="kb ${cls} ${state}" aria-pressed="${state==='on'}" onclick="${call}"><i aria-hidden="true">${ico}</i><span>${text}</span><em aria-hidden="true">${{ok:'✓',bad:'✗',on:'●'}[state]||''}</em></button>`;
+let body;
+if(q[2]==='mc')body=q[4].map((o,k)=>kb('k'+k,'▲◆●■'[k],'ABCD'[k]+'. '+o,`pick(${k})`,d?(q[5]===k?'ok':'dim'):bad(id,k)?'bad':a===k?'on':'')).join('');
+else if(q[2]==='tf')body=q[4].map((o,k)=>`<div class="tfc"><p>${'abcd'[k]}) ${o}</p><div>${['1','0'].map(v=>{const c=a?.[k]===v;return kb(+v?'kT':'kF',+v?'✔':'✖',+v?'Đúng':'Sai',`pick('${v}',${k})`,d?(q[5][k]===v?'ok':c?'bad':'dim'):c?'on':a?.[k]!==undefined?'dim':'')}).join('')}</div></div>`).join('');
+else body=`<input class="kin" aria-label="Đáp án" inputmode="decimal" placeholder="Nhập đáp án" value="${esc(a||'')}" ${d?'disabled':''} oninput="cur.ans[${id}]=this.value;save()">`;
+return`<div class="gtop"><button onclick="go('home')">✕ Thoát</button><b>Câu ${cur.i+1}/${n}</b><span><span id="clock">${clock()}</span> <button aria-label="Bật hoặc tắt nhạc" onclick="lofiToggle();render()">${LF.playing?'🔊 Nhạc':'🔇 Nhạc'}</button></span></div><div class="bar"><i style="width:${(cur.i+1)/n*100}%"></i></div>
+<div class="card gq"><span class="mute">${cur.title}: ${TY[q[2]]}, ${LV[q[1]].toLowerCase()}</span><p><b>${q[3]}</b></p>${qimg(q)}</div><div class="gans">${body}</div><p class="bad" id="msg"></p>${d?sol(id,a):rt[id]?retryBox(id):''}
+<div class="gdock">${cur.i?btn('‹ Trước',`jump(${cur.i-1})`):''}${!exam&&!d&&q[2]!=='mc'?btn('Kiểm tra','check()','p'):''}${cur.i<n-1?btn('Sau ›',`jump(${cur.i+1})`,d||exam?'p':''):''}${btn(cur.flag[id]?'⚑ Bỏ dấu':'⚑ Đánh dấu','flag()')}<button id="sub" onclick="submit()">${exam?'Nộp bài':'Kết thúc'}</button></div>
+<details class="glist"><summary>Danh sách câu</summary><div class="row">${cur.ids.map((x,i)=>btn(i+1,`jump(${i})`,['num',i===cur.i?'cur':'',cur.flag[x]?'flag':'',cur.done[x]?(points(x,cur.ans[x])===1?'ok':'bad'):rt[x]?'bad':cur.ans[x]!==undefined?'on':''].join(' '))).join('')}</div></details>`}
 const V={
 home(){const m=Math.floor(S.time/60);return`<h1>Chào ${esc(name)}, hôm nay ôn môn nào?</h1><div class="row">${btn('Luyện đề ngay',"go('subjects')",'p')}${btn('Đổi người học',"name=null;render()")}</div>
 <div class="grid stats"><div class="card">${artIco(STAT_ICO.done)}<b>${S.total}</b><span class="mute">bài đã làm</span></div><div class="card">${artIco(STAT_ICO.score)}<b>${S.total?(S.sum/S.total).toFixed(1):'–'}</b><span class="mute">điểm trung bình (thang 10)</span></div><div class="card">${artIco(STAT_ICO.time)}<b>${m<60?m+' phút':(m/60).toFixed(1)+' giờ'}</b><span class="mute">thời gian học</span></div></div>
@@ -811,12 +831,7 @@ return`<div class="row"><b style="flex:1">${cur.title}: câu ${gs+1}–${ge+1}/$
 <div class="card">${engPassBox(q[8])}${qCards}${allD?`<div class="card eng-res ok" style="margin-top:12px"><b>Hoàn thành bài đọc: đúng ${g.length}/${g.length} câu!</b></div>`:hasRt?`<div class="card eng-res bad" style="margin-top:12px"><b>Còn ${leftN} câu chưa đúng. Hãy chọn lại cho đến khi đúng hết rồi sang bài tiếp theo!</b></div>`:''}<p class="bad" id="msg"></p></div>
 <div class="row">${gs>0?btn('Bài trước',`jump(${gs-1})`):''}${cur.mode==='learn'&&!allD?btn(hasRt?'Kiểm tra lại câu chưa đúng':'Kiểm tra đáp án bài đọc','checkGroup()','p'):''}${ge<cur.ids.length-1?btn('Bài đọc tiếp theo',`jump(${ge+1})`,allD||cur.mode==='exam'?'p':''):''}${btn(cur.flag[id]?'Bỏ đánh dấu':'Đánh dấu','flag()')}<button id="sub" onclick="submit()">${cur.mode==='exam'?'Nộp bài':'Kết thúc'}</button></div>
 <div class="row">${nav.join('')}</div>`}
-const mark=(c,good,k)=>d?(good?'ok':c?'bad':''):k!==undefined&&isBadOpt(id,k)?'bad':c?'on':'';
-const body=q[2]==='mc'?q[4].map((o,k)=>btn('ABCD'[k]+'. '+o,`pick(${k})`,'opt '+mark(a===k,q[5]===k,k))).join(''):q[2]==='tf'?q[4].map((o,k)=>`<div class="tf"><span>${'abcd'[k]}) ${o}</span>${['1','0'].map(v=>btn(+v?'Đúng':'Sai',`pick('${v}',${k})`,mark(a?.[k]===v,q[5][k]===v))).join('')}</div>`).join(''):`<input aria-label="Đáp án" placeholder="Nhập đáp án" value="${esc(a||'')}" ${d?'disabled':''} oninput="cur.ans[${id}]=this.value;save()">`;
-return`<div class="row"><b style="flex:1">${cur.title}: câu ${cur.i+1}/${cur.ids.length}</b><span id="clock">${clock()}</span></div>
-<div class="card"><span class="mute">${TY[q[2]]}, ${LV[q[1]].toLowerCase()}</span><p><b>${q[3]}</b></p>${qimg(q)}${body}<p class="bad" id="msg"></p></div>${d?sol(id,a):rt[id]?retryBox(id):''}
-<div class="row">${cur.i?btn('Câu trước',`jump(${cur.i-1})`):''}${cur.mode==='learn'&&!d&&q[2]!=='mc'?btn(rt[id]?'Kiểm tra lại':'Kiểm tra đáp án','check()','p'):''}${cur.i<cur.ids.length-1?btn('Câu sau',`jump(${cur.i+1})`,d||cur.mode==='exam'?'p':''):''}${btn(cur.flag[id]?'Bỏ đánh dấu':'Đánh dấu','flag()')}<button id="sub" onclick="submit()">${cur.mode==='exam'?'Nộp bài':'Kết thúc'}</button></div>
-<div class="row">${cur.ids.map((x,i)=>btn(i+1,`jump(${i})`,['num',i===cur.i?'cur':'',cur.flag[x]?'flag':'',cur.done[x]?(points(x,cur.ans[x])===1?'ok':'bad'):rt[x]?'bad':cur.ans[x]!==undefined?'on':''].join(' '))).join('')}</div>`},
+return gameView(id,q,a,d,rt,isBadOpt)},
 result(){return`<h1>${res.title}: ${res.score.toFixed(1)}/10</h1>${res.exam?'':'<p class="mute">Điểm tính theo lần trả lời đầu tiên của mỗi câu.</p>'}<div class="row">${btn('Về trang chủ',"go('home')",'p')}${btn('Ôn câu sai',"go('review')")}</div>${res.list.map((i,n)=>`<div class="card"><b>Câu ${n+1}. ${Q[i][3]}</b>${Q[i][8]?engPassDet(Q[i][8]):''}${qimg(Q[i])}${Q[i][2]==='tf'?'<br>'+Q[i][4].map((o,k)=>'abcd'[k]+') '+o).join('<br>'):''}<br>Bạn chọn: ${show(Q[i],res.ans[i])}</div>${sol(i,res.ans[i])}`).join('')}`},
 bank(){return`<h1>Ngân hàng câu hỏi</h1><select aria-label="Lọc theo môn" onchange="bankSub=this.value;render()"><option value="">Tất cả môn</option>${Object.keys(SUB).map(s=>`<option value="${s}" ${s===bankSub?'selected':''}>${SUB[s]}</option>`).join('')}</select><p class="mute">Tổng cộng ${Q.length} câu hỏi.</p>${Q.filter(q=>!bankSub||q[0]===bankSub).map(q=>`<div class="card"><span class="mute">${SUB[q[0]]}, ${TY[q[2]]}, ${LV[q[1]].toLowerCase()}</span><br>${q[8]?engPassDet(q[8]):''}<b>${q[3]}</b>${qimg(q)}<details><summary>Xem phương án và đáp án</summary>${q[4]?q[4].map((o,k)=>'abcd'[k]+') '+o).join('<br>'):''}<p>Đáp án: ${show(q,right(q))}<br>${q[6]}</p></details></div>`).join('')}`},
 review(){const k=Object.keys(S.wrong);return`<h1>Ôn tập câu sai</h1>${k.some(i=>!S.wrong[i].done)?btn('Tạo đề từ câu chưa ôn','review()','p'):''}${k.length?'':'<p class="mute">Chưa có câu sai. Câu trả lời sai sẽ tự lưu vào đây.</p>'}${k.map(i=>{const w=S.wrong[i],q=Q[i];return`<div class="card"><span class="mute">${SUB[q[0]]}, sai ${w.n} lần</span><br>${q[8]?engPassDet(q[8]):''}<b>${q[3]}</b>${qimg(q)}${q[4]?'<br>'+q[4].map((o,j)=>'abcd'[j]+') '+o).join('<br>'):''}<br><span class="bad">Bạn chọn: ${show(q,w.pick)}</span><br><span class="ok">Đáp án đúng: ${show(q,right(q))}</span><br>Lời giải: ${q[6]}<div class="row">${btn(w.done?'Đã ôn tập':'Chưa ôn tập',`S.wrong[${i}].done=!S.wrong[${i}].done;save();render()`,w.done?'ok':'')}</div></div>`}).join('')}`},
@@ -845,7 +860,7 @@ admin(){
 }
 };
 const clock=()=>cur.left===null?'':`Còn ${Math.floor(cur.left/60)}:${String(cur.left%60).padStart(2,'0')}`;
-function render(){document.documentElement.classList.toggle('dark',!!dark);
+function render(){document.body.classList.toggle('game',page==='quiz'&&!!cur&&!Q[cur.ids[cur.i]][8]);document.documentElement.classList.toggle('dark',!!dark);
 const tog=btn(dark?'Giao diện sáng':'Giao diện tối','theme()');
 if(!name&&page!=='admin'){$('hd').innerHTML=`<div><b>Vở Ôn THPT</b>${btn('Admin',"go('admin')")}${tog}</div>`;$('app').innerHTML=`<div class="card" style="max-width:420px;margin:40px auto"><h1>Bạn tên gì?</h1><p class="mute">Không cần đăng nhập. Tiến độ được lưu theo tên trên trình duyệt này.</p><div class="row"><input id="nm" aria-label="Tên của bạn" maxlength="30" style="flex:1" onkeydown="if(event.key==='Enter')login(this.value)">${btn('Vào học',"login($('nm').value)",'p')}</div></div>`;return}
 $('hd').innerHTML=`<div><b>Vở Ôn THPT</b>${[['home','Tổng quan'],['subjects','Môn học'],['bank','Câu hỏi'],['review','Câu sai'],['admin','Admin']].map(x=>btn(x[1],`go('${x[0]}')`,page===x[0]?'on':'')).join('')}${tog}</div>`;
@@ -909,6 +924,7 @@ const LF_TRACKS=[
   ]}
 ];
 const LF={ctx:null,master:null,rainGain:null,rainNode:null,timer:null,playing:false,track:0,step:0,vol:0.45,rainOn:true,customAudio:null,customUrl:null,min:false};
+addEventListener('DOMContentLoaded',()=>{LF_TRACKS[3]={game:true,bpm:260,rain:false,bass:[110,87.31,130.81,98],mel:[4,0,4,6,0,4,8,0,6,0,4,0,5.04,6,0,0]};LF_TRACKS[4]={game:true,bpm:200,rain:false,bass:[130.81,110,87.31,98],mel:[4,0,0,5.04,6,0,5.04,0]};LF.track=3;LF.rainOn=false;lofiUpdateUI()});
 function lofiInit(){
   if(LF.ctx)return;
   const AC=window.AudioContext||window.webkitAudioContext;
@@ -953,9 +969,17 @@ function lofiKick(){
   g.gain.setValueAtTime(0.14,t);g.gain.exponentialRampToValueAtTime(0.0001,t+0.18);
   o.connect(g);g.connect(LF.bus);o.start(t);o.stop(t+0.2);
 }
+function gameNote(f,type,dur,vol,end){const t=LF.ctx.currentTime,o=LF.ctx.createOscillator(),g=LF.ctx.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(end)o.frequency.exponentialRampToValueAtTime(end,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(LF.master);o.start(t);o.stop(t+dur+.02)}
+function gameStep(tr){const i=LF.step%64,bar=Math.floor(i/8)%4,root=tr.bass[bar],m=tr.mel[i%tr.mel.length];
+if(i%4===0)gameNote(150,'sine',.16,.3,45);
+if(i%4===2)gameNote(1800,'square',.04,.025,900);
+gameNote(7000,'square',.02,i%2?.012:.006);
+gameNote(i%2?root*2:root,'triangle',.17,.16);
+if(m)gameNote(root*m,'square',.15,.035)}
 function lofiTick(){
   if(!LF.playing||!LF.ctx||LF.customAudio)return;
   const tr=LF_TRACKS[LF.track],beatMs=60000/tr.bpm;
+  if(tr.game){gameStep(tr);LF.step++;LF.timer=setTimeout(lofiTick,beatMs);return}
   if(LF.step%4===0){
     const ch=tr.chords[Math.floor(LF.step/4)%tr.chords.length];
     lofiChord(ch,beatMs*3.8/1000);
@@ -1063,9 +1087,13 @@ function sfxTone(freq,type,t0,dur,vol,endFreq){
   o.connect(g);g.connect(c.destination);
   o.start(t0);o.stop(t0+dur+0.03);
 }
-function sfxOk(){if(!sfxOn)return;const c=sfxGetCtx();if(!c)return;const t=c.currentTime;sfxTone(1046.5,'sine',t,0.16,0.14);sfxTone(1318.5,'triangle',t+0.085,0.28,0.13)}
-function sfxBad(){if(!sfxOn)return;const c=sfxGetCtx();if(!c)return;const t=c.currentTime;sfxTone(260,'triangle',t,0.13,0.14,220);sfxTone(195,'triangle',t+0.11,0.2,0.13,165)}
-function sfxWin(){if(!sfxOn)return;const c=sfxGetCtx();if(!c)return;const t=c.currentTime;[523.25,659.25,783.99,1046.5].forEach((f,i)=>sfxTone(f,'sine',t+i*0.075,0.32,0.12))}
+// Âm thanh kiểu trò chơi, tự tổng hợp
+let sfxStreak=0;
+const sfxSeq=(notes,type,gap,dur,vol)=>{if(!sfxOn)return;const c=sfxGetCtx();if(!c)return;notes.forEach((f,i)=>sfxTone(f,type,c.currentTime+i*gap,dur,vol))};
+function sfxOk(){sfxStreak++;sfxSeq([523,659,784,1047],'square',.065,.14,.07);sfxSeq([1047,1319,1568],'sine',.09,.3,.09);if(sfxStreak>=3)setTimeout(()=>sfxSeq([1568,1760,2093,2637],'triangle',.05,.16,.09),330)}
+function sfxBad(){sfxStreak=0;if(!sfxOn)return;const c=sfxGetCtx();if(!c)return;const t=c.currentTime;sfxTone(330,'sawtooth',t,.18,.08,220);sfxTone(233,'sawtooth',t+.17,.34,.08,110)}
+function sfxWin(){sfxSeq([523,523,523,659,784,659,784,1047],'square',.11,.2,.07);sfxSeq([262,262,262,330,392,330,392,523],'triangle',.11,.24,.12)}
+function sfxTap(){if(!sfxOn)return;const c=sfxGetCtx();if(c)sfxTone(420,'sine',c.currentTime,.09,.12,840)}
 function sfxToggle(){sfxOn=!sfxOn;store('vo:sfx',sfxOn);sfxUpdateUI();if(sfxOn)sfxOk()}
 function sfxUpdateUI(){const b=$('lf-sfx');if(b){b.classList.toggle('on',sfxOn);b.innerHTML=(sfxOn?'🔔':'🔕')+' <span class="lofi-hide-sm">SFX</span>'}}
 sfxUpdateUI();
@@ -1150,6 +1178,8 @@ render();
   <button id="lf-play" class="lofi-btn lofi-play" onclick="lofiToggle()" title="Phát / Tạm dừng" aria-label="Phát hoặc tạm dừng nhạc nền">▶</button>
   <span class="lofi-eq" aria-hidden="true"><i></i><i></i><i></i></span>
   <select id="lf-track" class="lofi-sel lofi-extra" aria-label="Chọn nhạc nền" onchange="lofiSetTrack(this.value)">
+    <option value="3" selected>🎮 Đấu trường</option>
+    <option value="4">🎈 Phòng chờ</option>
     <option value="0">Rainy Study Lofi</option>
     <option value="1">Midnight Coffee</option>
     <option value="2">Morning Library</option>
