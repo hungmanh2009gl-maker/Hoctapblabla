@@ -1319,20 +1319,26 @@ function go(p,a){page=p;arg=a;arm=false;render();scrollTo(0,0)}
 function theme(){dark=!dark;store('vo:dark',dark);document.documentElement.classList.toggle('dark',!!dark);renderHeader()}
 const __ids={},__bank={};
 const ids=s=>__ids[s]||(__ids[s]=Q.map((q,i)=>i).filter(i=>Q[i][0]===s));
-const show=(q,a)=>a===undefined?'Chưa trả lời':q[2]==='mc'?'ABCD'[a]+'. '+q[4][a]:q[2]==='tf'?q[4].map((o,k)=>(/^[a-d]\) /.test(o)?o[0]:'abcd'[k])+') '+(a[k]===undefined?'–':+a[k]?'Đúng':'Sai')).join('; '):esc(a);
-const LB=(o,k)=>/^[a-d]\) /.test(o)?o:'abcd'[k]+') '+o;
+const shufArr=a=>{const r=a.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r};
+function shufList(list){const grp=[];for(let i=0;i<list.length;i++){const pid=Q[list[i]][8];if(!pid){grp.push([list[i]]);continue}const g=[list[i]];while(i+1<list.length&&Q[list[i+1]][8]===pid)g.push(list[++i]);grp.push(g)}return shufArr(grp).flat()}
+const optOrd=(id,ord)=>ord?.[id]||Q[id][4].map((_,k)=>k);
+const stripLB=o=>o.replace(/^[a-d]\)\s*/,'');
+const show=(q,a,ord)=>a===undefined?'Chưa trả lời':q[2]==='mc'?'ABCD'[ord?ord.indexOf(a):a]+'. '+q[4][a]:q[2]==='tf'?(ord||q[4].map((_,k)=>k)).map((oi,k)=>'abcd'[k]+') '+(a[oi]===undefined?'–':+a[oi]?'Đúng':'Sai')).join('; '):esc(a);
+const LB=(o,k,sh)=>sh?'abcd'[k]+') '+stripLB(o):(/^[a-d]\) /.test(o)?o:'abcd'[k]+') '+o);
 const right=q=>q[2]==='tf'?q[5].split(''):q[5];
 const norm=s=>String(s).trim().replace(',','.').toLowerCase();
 function points(i,a){const q=Q[i];if(a===undefined)return 0;if(q[2]==='mc')return+(a===q[5]);if(q[2]==='sa')return+(norm(a)===q[5]||Number(norm(a))===Number(q[5]));const c=q[4].filter((o,k)=>a[k]===q[5][k]).length;return c===q[4].length?1:[0,.1,.25,.5][c]}
 const complete=(i,a)=>a!==undefined&&(Q[i][2]!=='tf'||Q[i][4].every((o,k)=>a[k]!==undefined))&&String(a).trim()!=='';
 function record(i,a){if(points(i,a)===1){S.ok[i]=1;if(S.wrong[i]&&!cur?.retry?.[i])S.wrong[i].done=true}else S.wrong[i]={n:(S.wrong[i]?.n||0)+1,pick:a,done:false}}
-function start(sub,list,mode,min,title){S.open[sub]={sub,mode,title,ids:list,i:0,ans:{},done:{},retry:{},tried:{},flag:{},left:min?min*60:null};resume(sub)}
+function start(sub,list,mode,min,title,shuf=false){const ord={};if(shuf)list.forEach(id=>{if(Q[id][2]==='mc'||Q[id][2]==='tf')ord[id]=shufArr(Q[id][4].map((_,k)=>k))});S.open[sub]={sub,mode,title,ids:list,i:0,ans:{},done:{},retry:{},tried:{},flag:{},shuf:!!shuf,ord,left:min?min*60:null};resume(sub)}
 function resume(s){cur=S.open[s];save();go('quiz')}
-function begin(s){const t=$('ty').value,l=$('lv').value,n=+($('cn').value||$('n').value);
+function begin(s){const t=$('ty').value,l=$('lv').value,n=+($('cn').value||$('n').value),shuf=$('sh')?.value==='shuf';
+store('vo:shuf',shuf?'shuf':'keep');
 let list=ids(s).filter(i=>(!t||Q[i][2]===t)&&(l===''||Q[i][1]===+l));
+if(shuf)list=shufList(list);
 let k=Math.min(list.length,Math.max(1,n));while(k<list.length&&Q[list[k]][8]&&Q[list[k]][8]===Q[list[k-1]][8])k++;list=list.slice(0,k);
 if(!list.length){$('msg').textContent='Chưa có câu nào khớp. Hãy đổi dạng bài hoặc độ khó.';return}
-start(s,list,$('md').value,+$('tm').value,SUB[s])}
+start(s,list,$('md').value,+$('tm').value,SUB[s],shuf)}
 function review(){const list=Object.keys(S.wrong).map(Number).filter(i=>!S.wrong[i].done);if(list.length)start('REV',list,'learn',0,'Ôn câu sai')}
 function engRange(idx){const pid=Q[cur.ids[idx]]?.[8];if(!pid)return[idx,idx];let s=idx,e=idx;while(s>0&&Q[cur.ids[s-1]]?.[8]===pid)s--;while(e<cur.ids.length-1&&Q[cur.ids[e+1]]?.[8]===pid)e++;return[s,e]}
 function addTried(id,v){cur.tried=cur.tried||{};const t=cur.tried[id]=cur.tried[id]||[];if(v!==undefined&&!t.includes(v))t.push(v)}
@@ -1355,22 +1361,23 @@ delete S.open[cur.sub];
 if(!list.length){save();go('home');return}
 const got=list.reduce((t,i)=>t+(exam?points(i,cur.ans[i]):cur.first?.[i]??points(i,cur.ans[i])),0),score=got/list.length*10;
 S.total++;S.sum+=score;S.hist.unshift({t:cur.title,s:score,n:list.length,d:Date.now()});S.hist.length=Math.min(S.hist.length,30);
-res={list,exam,ans:cur.ans,score,title:cur.title};save();go('result');if(score>=8){artConfetti(38,32);sfxWin()}}
+res={list,exam,ans:cur.ans,ord:cur.ord||{},shuf:!!cur.shuf,score,title:cur.title};save();go('result');if(score>=8){artConfetti(38,32);sfxWin()}}
 const qimg=q=>{if(!q[7])return '';const d=__dims.get(q[7]);return `<img class="qimg" src="${q[7]}"${d?` width="${d[0]}" height="${d[1]}"`:''} alt="Hình minh họa" loading="lazy" decoding="async">`};
-const sol=(i,a)=>`<div class="card ${points(i,a)===1?'ok':'bad'}">${points(i,a)===1?'<b class="art-check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Chính xác</b>':'<b>Chưa đúng</b>'}<br>Đáp án đúng: ${show(Q[i],right(Q[i]))}<br><span class="mute">Lời giải: ${Q[i][6]}</span></div>`;
+const sol=(i,a,ord)=>`<div class="card ${points(i,a)===1?'ok':'bad'}">${points(i,a)===1?'<b class="art-check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Chính xác</b>':'<b>Chưa đúng</b>'}<br>Đáp án đúng: ${show(Q[i],right(Q[i]),ord)}<br><span class="mute">Lời giải: ${Q[i][6]}</span></div>`;
 const retryBox=i=>`<div class="card bad"><b>Chưa đúng!</b><br><span class="mute">${Q[i][2]==='tf'?'Hãy kiểm tra lại các ý a, b, c, d và chọn lại cho đến khi đúng nhé!':Q[i][2]==='sa'?'Hãy nhập lại đáp án và kiểm tra lại cho đến khi đúng nhé!':Q[i][8]?'Hãy chọn đáp án khác rồi bấm kiểm tra lại nhé!':'Hãy chạm vào đáp án khác nhé!'}</span></div>`;
 const btn=(t,f,c='')=>`<button class="${c}" onclick="${f}">${t}</button>`;
-const sel=(id,label,o)=>`<label>${label}<br><select id="${id}">${o.map(x=>`<option value="${x[0]}">${x[1]}</option>`).join('')}</select></label>`;
-const cont=()=>Object.values(S.open).map(c=>`<div class="card row"><span style="flex:1"><b>${c.title}</b><br><span class="mute">Câu ${c.i+1}/${c.ids.length}, ${c.mode==='exam'?'thi thử':'luyện từng câu'}</span></span>${btn('Làm tiếp',`resume('${c.sub}')`,'p')}</div>`).join('');
+const sel=(id,label,o,v)=>`<label>${label}<br><select id="${id}">${o.map(x=>`<option value="${x[0]}"${v!==undefined&&String(x[0])===String(v)?' selected':''}>${x[1]}</option>`).join('')}</select></label>`;
+const cont=()=>Object.values(S.open).map(c=>`<div class="card row"><span style="flex:1"><b>${c.title}</b><br><span class="mute">Câu ${c.i+1}/${c.ids.length}, ${c.mode==='exam'?'thi thử':'luyện từng câu'}${c.shuf?' · đảo câu & đáp án':''}</span></span>${btn('Làm tiếp',`resume('${c.sub}')`,'p')}</div>`).join('');
 const prog=s=>{const a=ids(s),d=a.filter(i=>S.ok[i]).length;return`<div class="bar"><i style="width:${d/a.length*100}%"></i></div><span class="mute">${d}/${a.length} câu đã làm đúng</span>`};
 function gameView(id,q,a,d,rt,bad){const n=cur.ids.length,exam=cur.mode==='exam';
 const kb=(cls,ico,text,call,state)=>`<button class="kb ${cls} ${state}" aria-pressed="${state==='on'}" onclick="${call}"><i aria-hidden="true">${ico}</i><span>${text}</span><em aria-hidden="true">${{ok:'✓',bad:'✗',on:'●'}[state]||''}</em></button>`;
 let body;
-if(q[2]==='mc')body=q[4].map((o,k)=>kb('k'+k,'▲◆●■'[k],'ABCD'[k]+'. '+o,`pick(${k})`,d?(q[5]===k?'ok':'dim'):bad(id,k)?'bad':a===k?'on':'')).join('');
-else if(q[2]==='tf')body=q[4].map((o,k)=>`<div class="tfc"><p>${LB(o,k)}</p><div>${['1','0'].map(v=>{const c=a?.[k]===v;return kb(+v?'kT':'kF',+v?'✔':'✖',+v?'Đúng':'Sai',`pick('${v}',${k})`,d?(q[5][k]===v?'ok':c?'bad':'dim'):c?'on':a?.[k]!==undefined?'dim':'')}).join('')}</div></div>`).join('');
+const ord=cur.ord?.[id];
+if(q[2]==='mc')body=optOrd(id,cur.ord).map((oi,k)=>kb('k'+k,'▲◆●■'[k],'ABCD'[k]+'. '+q[4][oi],`pick(${oi})`,d?(q[5]===oi?'ok':'dim'):bad(id,oi)?'bad':a===oi?'on':'')).join('');
+else if(q[2]==='tf')body=optOrd(id,cur.ord).map((oi,k)=>`<div class="tfc"><p>${LB(q[4][oi],k,!!ord)}</p><div>${['1','0'].map(v=>{const c=a?.[oi]===v;return kb(+v?'kT':'kF',+v?'✔':'✖',+v?'Đúng':'Sai',`pick('${v}',${oi})`,d?(q[5][oi]===v?'ok':c?'bad':'dim'):c?'on':a?.[oi]!==undefined?'dim':'')}).join('')}</div></div>`).join('');
 else body=`<input class="kin" aria-label="Đáp án" inputmode="decimal" placeholder="Nhập đáp án" value="${esc(a||'')}" ${d?'disabled':''} oninput="cur.ans[${id}]=this.value;save()">`;
 return`<div class="gtop"><button onclick="go('home')">✕ Thoát</button><b>Câu ${cur.i+1}/${n}</b><span><span id="clock">${clock()}</span> <button aria-label="Bật hoặc tắt nhạc" id="q-lofi" onclick="lofiToggle()">${LF.playing?'🔊 Nhạc':'🔇 Nhạc'}</button></span></div><div class="bar"><i style="width:${(cur.i+1)/n*100}%"></i></div>
-<div class="card gq"><span class="mute">${cur.title}: ${TY[q[2]]}, ${LV[q[1]].toLowerCase()}</span><p class="${q[3].length>160?'long':''}"><b>${q[3]}</b></p>${qimg(q)}</div><div class="gans">${body}</div><p class="bad" id="msg"></p>${d?sol(id,a):rt[id]?retryBox(id):''}
+<div class="card gq"><span class="mute">${cur.title}: ${TY[q[2]]}, ${LV[q[1]].toLowerCase()}</span><p class="${q[3].length>160?'long':''}"><b>${q[3]}</b></p>${qimg(q)}</div><div class="gans">${body}</div><p class="bad" id="msg"></p>${d?sol(id,a,ord):rt[id]?retryBox(id):''}
 <div class="gdock">${cur.i?btn('‹ Trước',`jump(${cur.i-1})`):''}${!exam&&!d&&q[2]!=='mc'?btn('Kiểm tra','check()','p'):''}${cur.i<n-1?btn('Sau ›',`jump(${cur.i+1})`,d||exam?'p':''):''}${btn(cur.flag[id]?'⚑ Bỏ dấu':'⚑ Đánh dấu','flag()')}<button id="sub" onclick="submit()">${exam?'Nộp bài':'Kết thúc'}</button></div>
 <details class="glist"><summary>Danh sách câu</summary><div class="row">${cur.ids.map((x,i)=>btn(i+1,`jump(${i})`,['num',i===cur.i?'cur':'',cur.flag[x]?'flag':'',cur.done[x]?(points(x,cur.ans[x])===1?'ok':'bad'):rt[x]?'bad':cur.ans[x]!==undefined?'on':''].join(' '))).join('')}</div></details>`}
 const V={
@@ -1389,19 +1396,19 @@ return`<section class="hero">
 <h2>Hoạt động gần đây</h2>${S.hist.slice(0,5).map(h=>`<div class="card"><b>${h.t}</b>: ${h.s.toFixed(1)} điểm, ${h.n} câu <span class="mute">(${new Date(h.d).toLocaleString('vi-VN')})</span></div>`).join('')||'<p class="mute">Làm bài đầu tiên để thấy lịch sử ở đây.</p>'}`},
 subjects(){return`<h1>Chọn môn học</h1><div class="grid">${Object.keys(SUB).map(s=>`<button class="card" onclick="go('setup','${s}')"><div class="sub-hd">${artIco(SUB_ICO[s])}<b>${SUB[s]}</b></div><span class="mute">Mã ${s}, ${ids(s).length} câu</span>${prog(s)}</button>`).join('')}</div>`},
 setup(){const s=arg;return`<h1>${SUB[s]}</h1>${S.open[s]?'<p class="mute">Bắt đầu bài mới sẽ thay bài đang dở của môn này.</p>'+btn('Làm tiếp bài dở',`resume('${s}')`):''}<div class="card"><div class="row">
-${sel('md','Cách làm',[['learn','Luyện từng câu'],['exam','Thi thử']])}${sel('ty','Dạng bài',[['','Tất cả'],...Object.entries(TY)])}${sel('lv','Độ khó',[['','Tất cả'],...LV.map((x,i)=>[i,x])])}${sel('n','Số câu',((t,o)=>s==='ENGL'||s==='HIST'?[t,...o]:[...o,t])([ids(s).length,'Tất cả ('+ids(s).length+')'],[10,20,40,60].filter(x=>x<ids(s).length).map(x=>[x,x])))}<label>Số câu tùy chỉnh<br><input id="cn" type="number" min="1" style="width:130px"></label>${sel('tm','Thời gian',[[0,'Không giới hạn'],[15,'15 phút'],[30,'30 phút'],[50,'50 phút'],[90,'90 phút']])}</div>
+${sel('md','Cách làm',[['learn','Luyện từng câu'],['exam','Thi thử']])}${sel('sh','Thứ tự câu & đáp án',[['keep','Giữ nguyên thứ tự'],['shuf','Đảo câu & đảo đáp án']],load('vo:shuf')||'keep')}${sel('ty','Dạng bài',[['','Tất cả'],...Object.entries(TY)])}${sel('lv','Độ khó',[['','Tất cả'],...LV.map((x,i)=>[i,x])])}${sel('n','Số câu',((t,o)=>s==='ENGL'||s==='HIST'?[t,...o]:[...o,t])([ids(s).length,'Tất cả ('+ids(s).length+')'],[10,20,40,60].filter(x=>x<ids(s).length).map(x=>[x,x])))}<label>Số câu tùy chỉnh<br><input id="cn" type="number" min="1" style="width:130px"></label>${sel('tm','Thời gian',[[0,'Không giới hạn'],[15,'15 phút'],[30,'30 phút'],[50,'50 phút'],[90,'90 phút']])}</div>
 <p class="mute">Nếu môn chưa đủ số câu, bài sẽ gồm tất cả câu hiện có.</p>${btn('Bắt đầu làm bài',`begin('${s}')`,'p')}<p class="bad" id="msg"></p></div>`},
 quiz(){const id=cur.ids[cur.i],q=Q[id],a=cur.ans[id],d=cur.done[id],rt=cur.retry||{},tr=cur.tried||{};
 const isBadOpt=(qid,k)=>!cur.done[qid]&&(tr[qid]||[]).includes(k);
 if(q[8]){const[gs,ge]=engRange(cur.i),g=cur.ids.slice(gs,ge+1),allD=g.every(x=>cur.done[x]),hasRt=g.some(x=>rt[x]),leftN=g.filter(x=>!cur.done[x]).length;
 const nav=[];for(let i=0;i<cur.ids.length;i++){const pid=Q[cur.ids[i]][8];if(!pid){const qx=cur.ids[i];nav.push(btn(i+1,`jump(${i})`,['num',i===cur.i?'cur':'',cur.flag[qx]?'flag':'',cur.done[qx]?'ok':rt[qx]?'bad':cur.ans[qx]!==undefined?'on':''].join(' ')));continue}let e=i;while(e<cur.ids.length-1&&Q[cur.ids[e+1]][8]===pid)e++;const gg=cur.ids.slice(i,e+1),gd=gg.every(x=>cur.done[x]),gr=gg.some(x=>rt[x]),ga=gg.every(x=>cur.ans[x]!==undefined);nav.push(btn(`${i+1}-${e+1}`,`jump(${i})`,['eng-num',i===gs?'cur':'',gg.some(x=>cur.flag[x])?'flag':'',gd?'ok':gr?'bad':ga?'on':''].join(' ')));i=e}
-const qCards=g.map(qid=>{const qq=Q[qid],aa=cur.ans[qid],dd=cur.done[qid],mk=(k,c,good)=>dd?(good?'ok':c?'bad':''):isBadOpt(qid,k)?'bad':c?'on':'';return`<div class="eng-q"><span class="mute">${TY[qq[2]]}, ${LV[qq[1]].toLowerCase()}</span><p><b>${qq[3]}</b></p>${qq[4].map((o,k)=>btn('ABCD'[k]+'. '+o,`pickAt(${qid},${k})`,'opt '+mk(k,aa===k,qq[5]===k))).join('')}${dd?sol(qid,aa):rt[qid]?retryBox(qid):''}</div>`}).join('');
+const qCards=g.map(qid=>{const qq=Q[qid],aa=cur.ans[qid],dd=cur.done[qid],ord=cur.ord?.[qid],mk=(oi,c,good)=>dd?(good?'ok':c?'bad':''):isBadOpt(qid,oi)?'bad':c?'on':'';return`<div class="eng-q"><span class="mute">${TY[qq[2]]}, ${LV[qq[1]].toLowerCase()}</span><p><b>${qq[3]}</b></p>${optOrd(qid,cur.ord).map((oi,k)=>btn('ABCD'[k]+'. '+qq[4][oi],`pickAt(${qid},${oi})`,'opt '+mk(oi,aa===oi,qq[5]===oi))).join('')}${dd?sol(qid,aa,ord):rt[qid]?retryBox(qid):''}</div>`}).join('');
 return`<div class="row"><b style="flex:1">${cur.title}: câu ${gs+1}–${ge+1}/${cur.ids.length}</b><span id="clock">${clock()}</span></div>
 <div class="card">${engPassBox(q[8])}${qCards}${allD?`<div class="card eng-res ok" style="margin-top:12px"><b>Hoàn thành bài đọc: đúng ${g.length}/${g.length} câu!</b></div>`:hasRt?`<div class="card eng-res bad" style="margin-top:12px"><b>Còn ${leftN} câu chưa đúng. Hãy chọn lại cho đến khi đúng hết rồi sang bài tiếp theo!</b></div>`:''}<p class="bad" id="msg"></p></div>
 <div class="row">${gs>0?btn('Bài trước',`jump(${gs-1})`):''}${cur.mode==='learn'&&!allD?btn(hasRt?'Kiểm tra lại câu chưa đúng':'Kiểm tra đáp án bài đọc','checkGroup()','p'):''}${ge<cur.ids.length-1?btn('Bài đọc tiếp theo',`jump(${ge+1})`,allD||cur.mode==='exam'?'p':''):''}${btn(cur.flag[id]?'Bỏ đánh dấu':'Đánh dấu','flag()')}<button id="sub" onclick="submit()">${cur.mode==='exam'?'Nộp bài':'Kết thúc'}</button></div>
 <div class="row">${nav.join('')}</div>`}
 return gameView(id,q,a,d,rt,isBadOpt)},
-result(){return`<h1>${res.title}: ${res.score.toFixed(1)}/10</h1>${res.exam?'':'<p class="mute">Điểm tính theo lần trả lời đầu tiên của mỗi câu.</p>'}<div class="row">${btn('Về trang chủ',"go('home')",'p')}${btn('Ôn câu sai',"go('review')")}</div>${res.list.map((i,n)=>`<div class="card"><b>Câu ${n+1}. ${Q[i][3]}</b>${Q[i][8]?engPassDet(Q[i][8]):''}${qimg(Q[i])}${Q[i][2]==='tf'?'<br>'+Q[i][4].map((o,k)=>LB(o,k)).join('<br>'):''}<br>Bạn chọn: ${show(Q[i],res.ans[i])}</div>${sol(i,res.ans[i])}`).join('')}`},
+result(){return`<h1>${res.title}: ${res.score.toFixed(1)}/10</h1>${res.exam?'':'<p class="mute">Điểm tính theo lần trả lời đầu tiên của mỗi câu.</p>'}<div class="row">${btn('Về trang chủ',"go('home')",'p')}${btn('Ôn câu sai',"go('review')")}</div>${res.list.map((i,n)=>{const ord=res.ord?.[i];return`<div class="card"><b>Câu ${n+1}. ${Q[i][3]}</b>${Q[i][8]?engPassDet(Q[i][8]):''}${qimg(Q[i])}${Q[i][2]==='tf'?'<br>'+optOrd(i,res.ord).map((oi,k)=>LB(Q[i][4][oi],k,!!ord)).join('<br>'):''}<br>Bạn chọn: ${show(Q[i],res.ans[i],ord)}</div>${sol(i,res.ans[i],ord)}`}).join('')}`},
 bank(){
 if(!__bank[bankSub]){__bank[bankSub]=`<h1>Ngân hàng câu hỏi</h1><select aria-label="Lọc theo môn" onchange="bankSub=this.value;render()"><option value="">Tất cả môn</option>${Object.keys(SUB).map(s=>`<option value="${s}" ${s===bankSub?'selected':''}>${SUB[s]}</option>`).join('')}</select><p class="mute">Tổng cộng ${Q.length} câu hỏi.</p>${Q.filter(q=>q[0]!=='_'&&(!bankSub||q[0]===bankSub)).map(q=>`<div class="card"><span class="mute">${SUB[q[0]]}, ${TY[q[2]]}, ${LV[q[1]].toLowerCase()}</span><br>${q[8]?engPassDet(q[8]):''}<b>${q[3]}</b>${qimg(q)}<details><summary>Xem phương án và đáp án</summary>${q[4]?q[4].map((o,k)=>LB(o,k)).join('<br>'):''}<p>Đáp án: ${show(q,right(q))}<br>${q[6]}</p></details></div>`).join('')}`}
 return __bank[bankSub]},
