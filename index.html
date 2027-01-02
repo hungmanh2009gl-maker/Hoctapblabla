@@ -399,6 +399,23 @@ html.dark .vo-intro-flourish{color:#a5b4fc;opacity:.75}
 @keyframes voIntroIn{from{opacity:0;transform:translateY(10px) scale(.97);filter:blur(8px)}to{opacity:1;transform:translateY(0) scale(1);filter:blur(0)}}
 @keyframes voLineIn{from{opacity:0;transform:scaleX(.2)}to{opacity:.7;transform:scaleX(1)}}
 @media (prefers-reduced-motion:reduce){.vo-intro-box,.vo-intro-flourish{animation:none}}
+
+.term-wrap{margin:12px 0 16px}
+.term-lbl{display:block;font-size:13px;font-weight:600;color:var(--mute);margin:0 0 8px;letter-spacing:.01em}
+.term-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.term-btn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px 14px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);text-align:left;cursor:pointer;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease,background .16s ease}
+.term-btn:hover{transform:translateY(-1px);border-color:rgba(79,70,229,.42)}
+.term-btn.on{border-color:var(--pri);background:var(--card-strong);box-shadow:0 6px 20px rgba(79,70,229,.16),0 0 0 3px rgba(79,70,229,.10)}
+.term-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:6px}
+.term-sem{font-size:11.5px;font-weight:600;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.term-pill{font-size:10.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:rgba(79,70,229,.12);color:var(--pri)}
+html.dark .term-pill{background:rgba(129,140,248,.22);color:#c7d2fe}
+.term-name{font-size:15.5px;font-weight:700;line-height:1.25}
+.term-cnt{font-size:12.5px;color:var(--mute)}
+.term-empty{text-align:center;padding:28px 18px}
+.term-empty h3{margin:0 0 6px;font-size:17px}
+.term-empty p{margin:0 0 14px;color:var(--mute);font-size:14px}
+@media(max-width:600px){.term-grid{grid-template-columns:1fr;gap:8px}.term-btn{padding:11px 13px}}
 </style>
 </head>
 <body data-page="home">
@@ -1318,7 +1335,13 @@ function login(n){n=n.trim();if(!n)return;name=n;S=load('vo:u2:'+n.toLowerCase()
 function go(p,a){page=p;arg=a;arm=false;render();scrollTo(0,0)}
 function theme(){dark=!dark;store('vo:dark',dark);document.documentElement.classList.toggle('dark',!!dark);renderHeader()}
 const __ids={},__bank={};
-const ids=s=>__ids[s]||(__ids[s]=Q.map((q,i)=>i).filter(i=>Q[i][0]===s));
+const TERMS=[{id:'ck1',name:'Cuối kì 1',sem:'Học kì 1',now:true},{id:'gk2',name:'Giữa kì 2',sem:'Học kì 2'},{id:'ck2',name:'Cuối kì 2',sem:'Học kì 2'}];
+const TERM_MAP=Object.fromEntries(TERMS.map(t=>[t.id,t]));
+const qTerm=q=>q[9]||'ck1';
+let curTerm=load('vo:term');if(!TERM_MAP[curTerm])curTerm='ck1';
+let bankTerm='';
+function setTerm(t){if(!TERM_MAP[t])return;curTerm=t;store('vo:term',t);render()}
+const ids=(s,t)=>{const k=t?s+':'+t:s;return __ids[k]||(__ids[k]=Q.map((q,i)=>i).filter(i=>Q[i][0]===s&&(!t||qTerm(Q[i])===t)))};
 const shufArr=a=>{const r=a.slice();for(let i=r.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[r[i],r[j]]=[r[j],r[i]]}return r};
 function shufList(list){const grp=[];for(let i=0;i<list.length;i++){const pid=Q[list[i]][8];if(!pid){grp.push([list[i]]);continue}const g=[list[i]];while(i+1<list.length&&Q[list[i+1]][8]===pid)g.push(list[++i]);grp.push(g)}return shufArr(grp).flat()}
 const optOrd=(id,ord)=>ord?.[id]||Q[id][4].map((_,k)=>k);
@@ -1332,13 +1355,14 @@ const complete=(i,a)=>a!==undefined&&(Q[i][2]!=='tf'||Q[i][4].every((o,k)=>a[k]!
 function record(i,a){if(points(i,a)===1){S.ok[i]=1;if(S.wrong[i]&&!cur?.retry?.[i])S.wrong[i].done=true}else S.wrong[i]={n:(S.wrong[i]?.n||0)+1,pick:a,done:false}}
 function start(sub,list,mode,min,title,shuf=false){const ord={};if(shuf)list.forEach(id=>{if(Q[id][2]==='mc'||Q[id][2]==='tf')ord[id]=shufArr(Q[id][4].map((_,k)=>k))});S.open[sub]={sub,mode,title,ids:list,i:0,ans:{},done:{},retry:{},tried:{},flag:{},shuf:!!shuf,ord,left:min?min*60:null};resume(sub)}
 function resume(s){cur=S.open[s];save();go('quiz')}
-function begin(s){const t=$('ty').value,l=$('lv').value,n=+($('cn').value||$('n').value),shuf=$('sh')?.value==='shuf';
+function begin(s){const t=$('ty').value,l=$('lv').value,n=+($('cn').value||$('n').value),shuf=$('sh')?.value==='shuf',tm=curTerm;
 store('vo:shuf',shuf?'shuf':'keep');
-let list=ids(s).filter(i=>(!t||Q[i][2]===t)&&(l===''||Q[i][1]===+l));
+let list=ids(s,tm).filter(i=>(!t||Q[i][2]===t)&&(l===''||Q[i][1]===+l));
 if(shuf)list=shufList(list);
 let k=Math.min(list.length,Math.max(1,n));while(k<list.length&&Q[list[k]][8]&&Q[list[k]][8]===Q[list[k-1]][8])k++;list=list.slice(0,k);
 if(!list.length){$('msg').textContent='Chưa có câu nào khớp. Hãy đổi dạng bài hoặc độ khó.';return}
-start(s,list,$('md').value,+$('tm').value,SUB[s],shuf)}
+const okey=s+':'+tm;if(tm==='ck1'&&S.open[s])delete S.open[s];
+start(okey,list,$('md').value,+$('tm').value,SUB[s]+' · '+TERM_MAP[tm].name,shuf)}
 function review(){const list=Object.keys(S.wrong).map(Number).filter(i=>!S.wrong[i].done);if(list.length)start('REV',list,'learn',0,'Ôn câu sai')}
 function engRange(idx){const pid=Q[cur.ids[idx]]?.[8];if(!pid)return[idx,idx];let s=idx,e=idx;while(s>0&&Q[cur.ids[s-1]]?.[8]===pid)s--;while(e<cur.ids.length-1&&Q[cur.ids[e+1]]?.[8]===pid)e++;return[s,e]}
 function addTried(id,v){cur.tried=cur.tried||{};const t=cur.tried[id]=cur.tried[id]||[];if(v!==undefined&&!t.includes(v))t.push(v)}
@@ -1395,9 +1419,14 @@ return`<section class="hero">
 <h2>Tiến độ từng môn</h2><div class="grid">${Object.keys(SUB).map(s=>`<button class="card" onclick="go('setup','${s}')"><div class="sub-hd">${artIco(SUB_ICO[s])}<b>${SUB[s]}</b></div>${prog(s)}</button>`).join('')}</div>
 <h2>Hoạt động gần đây</h2>${S.hist.slice(0,5).map(h=>`<div class="card"><b>${h.t}</b>: ${h.s.toFixed(1)} điểm, ${h.n} câu <span class="mute">(${new Date(h.d).toLocaleString('vi-VN')})</span></div>`).join('')||'<p class="mute">Làm bài đầu tiên để thấy lịch sử ở đây.</p>'}`},
 subjects(){return`<h1>Chọn môn học</h1><div class="grid">${Object.keys(SUB).map(s=>`<button class="card" onclick="go('setup','${s}')"><div class="sub-hd">${artIco(SUB_ICO[s])}<b>${SUB[s]}</b></div><span class="mute">Mã ${s}, ${ids(s).length} câu</span>${prog(s)}</button>`).join('')}</div>`},
-setup(){const s=arg;return`<h1>${SUB[s]}</h1>${S.open[s]?'<p class="mute">Bắt đầu bài mới sẽ thay bài đang dở của môn này.</p>'+btn('Làm tiếp bài dở',`resume('${s}')`):''}<div class="card"><div class="row">
-${sel('md','Cách làm',[['learn','Luyện từng câu'],['exam','Thi thử']])}${sel('sh','Thứ tự câu & đáp án',[['keep','Giữ nguyên thứ tự'],['shuf','Đảo câu & đảo đáp án']],load('vo:shuf')||'keep')}${sel('ty','Dạng bài',[['','Tất cả'],...Object.entries(TY)])}${sel('lv','Độ khó',[['','Tất cả'],...LV.map((x,i)=>[i,x])])}${sel('n','Số câu',((t,o)=>s==='ENGL'||s==='HIST'?[t,...o]:[...o,t])([ids(s).length,'Tất cả ('+ids(s).length+')'],[10,20,40,60].filter(x=>x<ids(s).length).map(x=>[x,x])))}<label>Số câu tùy chỉnh<br><input id="cn" type="number" min="1" style="width:130px"></label>${sel('tm','Thời gian',[[0,'Không giới hạn'],[15,'15 phút'],[30,'30 phút'],[50,'50 phút'],[90,'90 phút']])}</div>
-<p class="mute">Nếu môn chưa đủ số câu, bài sẽ gồm tất cả câu hiện có.</p>${btn('Bắt đầu làm bài',`begin('${s}')`,'p')}<p class="bad" id="msg"></p></div>`},
+setup(){const s=arg,tm=curTerm,tIds=ids(s,tm),doneN=tIds.filter(i=>S.ok[i]).length;
+const okey=S.open[s+':'+tm]?s+':'+tm:(tm==='ck1'&&S.open[s]?s:null);
+const termBar=`<div class="term-wrap"><span class="term-lbl">Chọn kì ôn tập</span><div class="term-grid">${TERMS.map(x=>{const c=ids(s,x.id).length;return`<button class="term-btn${x.id===tm?' on':''}" onclick="setTerm('${x.id}')"><span class="term-top"><span class="term-sem">${x.sem}</span>${x.now?'<span class="term-pill">Hiện tại</span>':''}</span><span class="term-name">${x.name}</span><span class="term-cnt">${c?c+' câu hỏi':'Chưa có đề cương'}</span></button>`}).join('')}</div></div>`;
+const body=tIds.length?`${okey?'<p class="mute">Bắt đầu bài mới sẽ thay bài đang dở của kì này.</p>'+btn('Làm tiếp bài dở',`resume('${okey}')`):''}<div class="card"><div style="margin-bottom:12px"><div class="bar"><i style="width:${doneN/tIds.length*100}%"></i></div><span class="mute">${TERM_MAP[tm].name}: ${doneN}/${tIds.length} câu đã làm đúng</span></div><div class="row">
+${sel('md','Cách làm',[['learn','Luyện từng câu'],['exam','Thi thử']])}${sel('sh','Thứ tự câu & đáp án',[['keep','Giữ nguyên thứ tự'],['shuf','Đảo câu & đảo đáp án']],load('vo:shuf')||'keep')}${sel('ty','Dạng bài',[['','Tất cả'],...Object.entries(TY)])}${sel('lv','Độ khó',[['','Tất cả'],...LV.map((x,i)=>[i,x])])}${sel('n','Số câu',((t,o)=>s==='ENGL'||s==='HIST'?[t,...o]:[...o,t])([tIds.length,'Tất cả ('+tIds.length+')'],[10,20,40,60].filter(x=>x<tIds.length).map(x=>[x,x])))}<label>Số câu tùy chỉnh<br><input id="cn" type="number" min="1" style="width:130px"></label>${sel('tm','Thời gian',[[0,'Không giới hạn'],[15,'15 phút'],[30,'30 phút'],[50,'50 phút'],[90,'90 phút']])}</div>
+<p class="mute">Nếu kì này chưa đủ số câu, bài sẽ gồm tất cả câu hiện có.</p>${btn('Bắt đầu làm bài',`begin('${s}')`,'p')}<p class="bad" id="msg"></p></div>`
+:`<div class="card term-empty"><h3>Chưa có đề cương ${SUB[s]} – ${TERM_MAP[tm].name}</h3><p>Kì này chưa có câu hỏi. Khi có đề cương mới bạn chỉ cần thêm vào là ôn được ngay.</p>${btn('Quay lại ôn Cuối kì 1',"setTerm('ck1')",'p')}</div>`;
+return`<h1>${SUB[s]}</h1>${termBar}${body}`},
 quiz(){const id=cur.ids[cur.i],q=Q[id],a=cur.ans[id],d=cur.done[id],rt=cur.retry||{},tr=cur.tried||{};
 const isBadOpt=(qid,k)=>!cur.done[qid]&&(tr[qid]||[]).includes(k);
 if(q[8]){const[gs,ge]=engRange(cur.i),g=cur.ids.slice(gs,ge+1),allD=g.every(x=>cur.done[x]),hasRt=g.some(x=>rt[x]),leftN=g.filter(x=>!cur.done[x]).length;
@@ -1410,8 +1439,9 @@ return`<div class="row"><b style="flex:1">${cur.title}: câu ${gs+1}–${ge+1}/$
 return gameView(id,q,a,d,rt,isBadOpt)},
 result(){return`<h1>${res.title}: ${res.score.toFixed(1)}/10</h1>${res.exam?'':'<p class="mute">Điểm tính theo lần trả lời đầu tiên của mỗi câu.</p>'}<div class="row">${btn('Về trang chủ',"go('home')",'p')}${btn('Ôn câu sai',"go('review')")}</div>${res.list.map((i,n)=>{const ord=res.ord?.[i];return`<div class="card"><b>Câu ${n+1}. ${Q[i][3]}</b>${Q[i][8]?engPassDet(Q[i][8]):''}${qimg(Q[i])}${Q[i][2]==='tf'?'<br>'+optOrd(i,res.ord).map((oi,k)=>LB(Q[i][4][oi],k,!!ord)).join('<br>'):''}<br>Bạn chọn: ${show(Q[i],res.ans[i],ord)}</div>${sol(i,res.ans[i],ord)}`}).join('')}`},
 bank(){
-if(!__bank[bankSub]){__bank[bankSub]=`<h1>Ngân hàng câu hỏi</h1><select aria-label="Lọc theo môn" onchange="bankSub=this.value;render()"><option value="">Tất cả môn</option>${Object.keys(SUB).map(s=>`<option value="${s}" ${s===bankSub?'selected':''}>${SUB[s]}</option>`).join('')}</select><p class="mute">Tổng cộng ${Q.length} câu hỏi.</p>${Q.filter(q=>q[0]!=='_'&&(!bankSub||q[0]===bankSub)).map(q=>`<div class="card"><span class="mute">${SUB[q[0]]}, ${TY[q[2]]}, ${LV[q[1]].toLowerCase()}</span><br>${q[8]?engPassDet(q[8]):''}<b>${q[3]}</b>${qimg(q)}<details><summary>Xem phương án và đáp án</summary>${q[4]?q[4].map((o,k)=>LB(o,k)).join('<br>'):''}<p>Đáp án: ${show(q,right(q))}<br>${q[6]}</p></details></div>`).join('')}`}
-return __bank[bankSub]},
+const bk=bankSub+'|'+bankTerm;
+if(!__bank[bk]){const fl=Q.filter(q=>q[0]!=='_'&&(!bankSub||q[0]===bankSub)&&(!bankTerm||qTerm(q)===bankTerm));__bank[bk]=`<h1>Ngân hàng câu hỏi</h1><div class="row"><select aria-label="Lọc theo môn" onchange="bankSub=this.value;render()"><option value="">Tất cả môn</option>${Object.keys(SUB).map(s=>`<option value="${s}" ${s===bankSub?'selected':''}>${SUB[s]}</option>`).join('')}</select><select aria-label="Lọc theo kì" onchange="bankTerm=this.value;render()"><option value="">Tất cả kì</option>${TERMS.map(t=>`<option value="${t.id}" ${t.id===bankTerm?'selected':''}>${t.name}</option>`).join('')}</select></div><p class="mute">Hiển thị ${fl.length} câu hỏi.</p>${fl.length?fl.map(q=>`<div class="card"><span class="mute">${SUB[q[0]]} · ${TERM_MAP[qTerm(q)].name} · ${TY[q[2]]}, ${LV[q[1]].toLowerCase()}</span><br>${q[8]?engPassDet(q[8]):''}<b>${q[3]}</b>${qimg(q)}<details><summary>Xem phương án và đáp án</summary>${q[4]?q[4].map((o,k)=>LB(o,k)).join('<br>'):''}<p>Đáp án: ${show(q,right(q))}<br>${q[6]}</p></details></div>`).join(''):'<div class="card term-empty"><p>Chưa có câu hỏi nào thuộc bộ lọc này.</p></div>'}`}
+return __bank[bk]},
 review(){const k=Object.keys(S.wrong);return`<h1>Ôn tập câu sai</h1>${k.some(i=>!S.wrong[i].done)?btn('Tạo đề từ câu chưa ôn','review()','p'):''}${k.length?'':'<p class="mute">Chưa có câu sai. Câu trả lời sai sẽ tự lưu vào đây.</p>'}${k.map(i=>{const w=S.wrong[i],q=Q[i];return`<div class="card"><span class="mute">${SUB[q[0]]}, sai ${w.n} lần</span><br>${q[8]?engPassDet(q[8]):''}<b>${q[3]}</b>${qimg(q)}${q[4]?'<br>'+q[4].map((o,j)=>LB(o,j)).join('<br>'):''}<br><span class="bad">Bạn chọn: ${show(q,w.pick)}</span><br><span class="ok">Đáp án đúng: ${show(q,right(q))}</span><br>Lời giải: ${q[6]}<div class="row">${btn(w.done?'Đã ôn tập':'Chưa ôn tập',`S.wrong[${i}].done=!S.wrong[${i}].done;save();render()`,w.done?'ok':'')}</div></div>`}).join('')}`},
 admin(){
   if(!admUnlocked)return`<div class="card adm-pin">${artIco(STAT_ICO.score)}<h1>Khu vực Admin</h1><p class="mute">Nhập mã quản trị để xem danh sách người luyện tập và thống kê tiến độ.</p><div class="row" style="justify-content:center"><input id="adm-pin-in" type="password" maxlength="20" placeholder="••••" onkeydown="if(event.key==='Enter')admUnlock()">${btn('Mở khoá','admUnlock()','p')}</div><p class="bad">${admErr}</p>${btn('Quay lại',"go('home')")}</div>`;
